@@ -18,6 +18,11 @@
          display:flex;align-items:center;justify-content:space-between}
   header h1{font-size:17px;margin:0;font-weight:700}
   header .who{font-size:12px;opacity:.85}
+  header .ver{font-size:11px;font-weight:600;opacity:.7;margin-left:4px}
+  .cl{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:0 0 18px}
+  .cl.now{border-left-color:var(--blue)}
+  .cl h3{margin:0 0 4px;font-size:16px}.cl h3 small{font-weight:400;color:var(--sub);font-size:12px;margin-left:6px}
+  .cl ul{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.6}
   .demo{background:#fff4ce;color:#7a5b00;font-size:12px;text-align:center;padding:6px}
   main{max-width:560px;margin:0 auto;padding:14px}
   .card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
@@ -56,7 +61,7 @@
   table.hist td{padding:7px 4px;border-bottom:1px solid var(--line)}
   .t-사용{color:var(--use);font-weight:700}.t-입고{color:var(--in);font-weight:700}.t-실사{color:var(--adj);font-weight:700}
   .x{text-decoration:line-through;color:#aaa}
-  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);
+  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);
       padding-bottom:env(safe-area-inset-bottom);z-index:6}
   nav button{border:0;background:none;padding:10px 0 12px;font-size:12px;color:var(--sub)}
   nav button .i{display:block;font-size:22px;margin-bottom:2px}
@@ -91,7 +96,7 @@
 </head>
 <body>
 <header>
-  <h1>검정명판 수량관리</h1>
+  <h1>검정명판 수량관리 <span class="ver" id="verLbl"></span></h1>
   <span class="who" id="whoLbl"></span>
 </header>
 <div class="demo hidden" id="demoBar">데모 모드 — 설정에서 Apps Script URL을 넣으면 구글시트에 기록됩니다</div>
@@ -103,7 +108,11 @@
       <button class="btn btn-primary scanbtn" id="scanBtn">📷 QR 스캔</button>
       <div id="reader" class="hidden" style="margin-top:12px"></div>
       <button class="btn btn-ghost hidden" id="stopBtn" style="margin-top:8px">스캔 닫기</button>
-      <p class="muted" style="margin:10px 2px 0">아이폰 기본 카메라로 라벨 QR을 찍어도 바로 열립니다.</p>
+      <label class="btn btn-ghost" id="photoBtn" style="margin-top:8px;text-align:center">📸 사진 찍어서 인식
+        <input type="file" id="photoIn" accept="image/*" capture="environment" style="display:none"></label>
+      <div id="readerFile" style="display:none"></div>
+      <div id="errBox" class="hidden" style="margin-top:12px;background:#fde2e1;color:#8a1c14;border-radius:10px;padding:12px;font-size:14px;line-height:1.5"></div>
+      <p class="muted" style="margin:10px 2px 0">QR을 네모 안에 크게 비추세요. 잘 안 잡히면 [사진 찍어서 인식]을 쓰거나, 핸드폰 기본 카메라로 찍어도 바로 열립니다.</p>
     </div>
     <div class="card">
       <input id="search" placeholder="기종명 · 품번 · 형식번호로 찾기" autocomplete="off">
@@ -161,7 +170,12 @@
     <div class="card"><div id="labels"></div></div>
   </section>
 
-  <!-- ④ 설정 -->
+  <!-- ④ 업데이트 기록 -->
+  <section id="pg-log" class="hidden">
+    <div class="card" id="changelog"></div>
+  </section>
+
+  <!-- ⑤ 설정 -->
   <section id="pg-set" class="hidden">
     <div class="card">
       <label class="l" style="margin-top:0">담당자 이름</label>
@@ -178,6 +192,7 @@
 <nav>
   <button data-pg="scan" class="on"><span class="i">📷</span>스캔</button>
   <button data-pg="label"><span class="i">🏷️</span>QR 라벨</button>
+  <button data-pg="log"><span class="i">📝</span>업데이트</button>
   <button data-pg="set"><span class="i">⚙️</span>설정</button>
 </nav>
 
@@ -185,6 +200,34 @@
 <div class="spinner" id="spin"><div></div></div>
 
 <script>
+/* ===== 버전 · 업데이트 기록 — 업데이트할 때마다 맨 위에 추가 ===== */
+const APP_VERSION = '1.5';
+const CHANGELOG = [
+  { v:'1.5', date:'2026-12-11', items:[
+    '품목을 못 찾을 때 읽은 QR 값과 원인을 화면에 표시',
+    '연결 테스트에서 등록 품목 수까지 확인',
+    '품번 대신 기종명으로도 조회 가능' ]},
+  { v:'1.4', date:'2026-12-11', items:[
+    'QR 인식 개선 — 인식 범위 확대, 고해상도 카메라, QR만 찾도록 설정',
+    '[사진 찍어서 인식] 버튼 추가 — 실시간 스캔이 안 될 때 사용',
+    '인식되면 진동으로 알림' ]},
+  { v:'1.3', date:'2026-12-11', items:[
+    '구글시트 연결 주소 고정 — 설정 없이 바로 사용',
+    '화면 상단 버전 표시, 업데이트 기록 페이지 추가' ]},
+  { v:'1.2', date:'2026-12-11', items:[
+    '품목 화면에 최근 변동 시각 · 기초재고 입력 시각 표시',
+    '구글시트에 등록·수정·기초재고입력 일시 자동 기록, 변경기록 시트 추가',
+    '시트에서 사용·입고 수량을 직접 고치면 재고에 반영' ]},
+  { v:'1.1', date:'2026-12-11', items:[
+    '검정명판 81개 기종 · 44개 품번 등록',
+    '표시명(예: HV-60K-K) · 형식번호 · 분류 표시, 검색 추가',
+    'QR 라벨에 표시명 · 품번 · 형식번호 · 분류 인쇄' ]},
+  { v:'1.0', date:'2026-12-11', items:[
+    '최초 버전 — QR 스캔으로 품목 열기, 사용 · 입고 · 실사 기록',
+    '공용 품번은 사용 기종 선택, 기록 후 7초 내 취소',
+    '통신 실패 시 다시 눌러도 중복 기록 방지, QR 라벨 인쇄' ]},
+];
+
 /* ===== 배포 시 여기 URL을 넣어두면 모든 사람이 설정 없이 사용 ===== */
 const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbzjYN98VUFIlhALLOohMddyVgJdrxf1gj4S7e1o4JTsBx_uvoJ4G0MBn4yd2h5K5ul8SQ/exec';
 
@@ -214,12 +257,22 @@ async function apiGet(params){
     return it?{ok:true,item:JSON.parse(JSON.stringify(it))}:{ok:false,error:`'${params.code}' 품번이 품목마스터에 없습니다.`};
   }
   const r = await fetch(state.api + '?' + new URLSearchParams(params), {cache:'no-store'});
-  return r.json();
+  return parseRes(await r.text());
+}
+/* 응답이 JSON이 아니면 = 구글 로그인/권한 화면이 온 것 → 배포 액세스 문제 */
+function parseRes(t){
+  try{ return JSON.parse(t); }
+  catch(e){
+    const err = new Error(/accounts\.google|로그인|Sign in|ServiceLogin/i.test(t)
+      ? '구글시트가 로그인을 요구합니다 — Apps Script 배포의 액세스 권한을 "모든 사용자"로 바꿔 새 버전으로 배포해 주세요.'
+      : '구글시트 응답을 읽지 못했습니다 — Apps Script 웹 앱 URL(…/exec)이 맞는지, 최신 Code.gs로 배포했는지 확인해 주세요.');
+    err.diag = true; throw err;
+  }
 }
 async function apiPost(body){
   if(isDemo()) return body.action==='cancel'?demo.cancel(body.id):demo.log(body);
   const r = await fetch(state.api, {method:'POST', body: JSON.stringify(body)}); // text/plain → CORS 사전요청 없음
-  return r.json();
+  return parseRes(await r.text());
 }
 const busy = on => $('#spin').style.display = on ? 'flex' : 'none';
 let toastT;
@@ -232,7 +285,7 @@ const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 
 /* ---------- 화면 전환 ---------- */
 function show(pg){
-  ['scan','item','label','set'].forEach(p=>$('#pg-'+p).classList.toggle('hidden',p!==pg));
+  ['scan','item','label','log','set'].forEach(p=>$('#pg-'+p).classList.toggle('hidden',p!==pg));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.pg===pg || (pg==='item'&&b.dataset.pg==='scan')));
   if(pg!=='scan') stopScan();
   if(pg==='label') buildPickList();
@@ -243,19 +296,48 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.
 function refreshHeader(){ $('#whoLbl').textContent = state.user ? '👤 '+state.user : ''; $('#demoBar').classList.toggle('hidden',!isDemo()); }
 
 /* ---------- QR 스캔 ---------- */
-let scanner = null;
+let scanner = null, scanDone = false;
+const QR_ONLY = () => (window.Html5QrcodeSupportedFormats ? {formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE]} : {});
+function onScanned(txt){
+  if(scanDone) return; scanDone = true;
+  if(navigator.vibrate) navigator.vibrate(80);
+  stopScan(); openCode(parseCode(txt));
+}
 $('#scanBtn').onclick = async () => {
+  if(!window.Html5Qrcode) return toast('스캐너를 불러오지 못했습니다. 새로고침하거나 [사진 찍어서 인식]을 써 주세요.');
   $('#reader').classList.remove('hidden'); $('#stopBtn').classList.remove('hidden'); $('#scanBtn').classList.add('hidden');
-  scanner = scanner || new Html5Qrcode('reader');
+  scanDone = false;
+  scanner = scanner || new Html5Qrcode('reader', {verbose:false, ...QR_ONLY(), experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  const cfg = {
+    fps: 15,
+    qrbox: (w, h) => { const s = Math.max(180, Math.floor(Math.min(w, h) * 0.75)); return {width:s, height:s}; }, // 화면의 75%까지 인식
+    videoConstraints: {facingMode:'environment', width:{ideal:1920}, height:{ideal:1080}}, // 고해상도 → 작은 QR도 인식
+  };
   try{
-    await scanner.start({facingMode:'environment'}, {fps:10, qrbox:{width:230,height:230}}, txt => { stopScan(); openCode(parseCode(txt)); });
-  }catch(e){ stopScan(); toast('카메라를 열 수 없습니다. 브라우저 카메라 권한을 확인해 주세요.'); }
+    await scanner.start({facingMode:'environment'}, cfg, onScanned, ()=>{});
+  }catch(e){
+    try{ await scanner.start({facingMode:'environment'}, {fps:15, qrbox:250}, onScanned, ()=>{}); } // 고해상도 미지원 기기
+    catch(e2){ stopScan(); toast('카메라를 열 수 없습니다. 카메라 권한을 확인하거나 [사진 찍어서 인식]을 써 주세요.'); }
+  }
 };
 $('#stopBtn').onclick = stopScan;
 function stopScan(){
   if(scanner && scanner.isScanning) scanner.stop().catch(()=>{});
   $('#reader').classList.add('hidden'); $('#stopBtn').classList.add('hidden'); $('#scanBtn').classList.remove('hidden');
 }
+/* 사진으로 인식: 기본 카메라 화질로 찍어서 해석 — 실시간 스캔이 안 잡힐 때 */
+let fileScanner = null;
+$('#photoIn').onchange = async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if(!f) return;
+  if(!window.Html5Qrcode) return toast('스캐너를 불러오지 못했습니다. 새로고침해 주세요.');
+  stopScan(); busy(true);
+  try{
+    fileScanner = fileScanner || new Html5Qrcode('readerFile', {verbose:false, ...QR_ONLY(), experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    const txt = await fileScanner.scanFile(f, false);
+    scanDone = false; busy(false); onScanned(txt);
+  }catch(err){ busy(false); toast('QR을 찾지 못했습니다. 라벨에 더 가까이, 밝은 곳에서 다시 찍어 주세요.'); }
+};
 function parseCode(txt){
   txt = String(txt).trim();
   try{ const u = new URL(txt); return u.searchParams.get('code') || txt; }catch(e){ return txt; }
@@ -264,7 +346,7 @@ function parseCode(txt){
 /* ---------- 품목 목록 / 검색 ---------- */
 async function loadList(){
   try{ const r = await apiGet({action:'list'}); if(r.ok){ state.items=r.items; renderList(); } else toast(r.error); }
-  catch(e){ $('#itemList').innerHTML='<p class="muted">목록을 불러오지 못했습니다. 설정의 URL을 확인해 주세요.</p>'; }
+  catch(e){ $('#itemList').innerHTML='<p class="muted">목록을 불러오지 못했습니다. '+esc(e.diag?e.message:'인터넷 연결 또는 설정의 URL을 확인해 주세요.')+'</p>'; }
 }
 function stockBadge(it){
   if(it.stock<0) return '<span class="badge neg">마이너스</span>';
@@ -284,17 +366,22 @@ function renderList(){
 $('#search').oninput = renderList;
 
 /* ---------- 품목 열기 ---------- */
+function showErr(code, msg){
+  const b=$('#errBox'); b.classList.remove('hidden');
+  b.innerHTML = `<b>품목을 열지 못했습니다</b><br>읽은 값: <code>${esc(code)}</code><br>${esc(msg)}`;
+}
 async function openCode(code){
   if(!code) return;
+  $('#errBox').classList.add('hidden');
   busy(true);
   try{
     const r = await apiGet({action:'item', code});
-    if(!r.ok){ toast(r.error); show('scan'); return; }
+    if(!r.ok){ show('scan'); showErr(code, r.error); return; }
     state.item = r.item;
     history.replaceState(null,'','?code='+encodeURIComponent(r.item.code));
     renderItem(); show('item');
     setTimeout(()=>$('#qty').focus(),250);
-  }catch(e){ toast('서버 연결 실패. 네트워크를 확인해 주세요.'); }
+  }catch(e){ show('scan'); showErr(code, e.diag ? e.message : '서버 연결 실패 — 인터넷 연결을 확인해 주세요. ('+e.message+')'); }
   finally{ busy(false); }
 }
 function renderItem(){
@@ -407,11 +494,23 @@ $('#setSave').onclick=()=>{
 $('#setTest').onclick=async()=>{
   const api=$('#setApi').value.trim(); if(!api) return $('#setMsg').textContent='URL을 입력해 주세요.';
   $('#setMsg').textContent='확인 중…';
-  try{ const r=await (await fetch(api+'?action=ping',{cache:'no-store'})).json(); $('#setMsg').textContent=r.ok?'✅ 연결 성공':'❌ '+r.error; }
-  catch(e){ $('#setMsg').textContent='❌ 연결 실패 — 배포 액세스를 "모든 사용자"로 했는지 확인해 주세요.'; }
+  try{
+    const r=parseRes(await (await fetch(api+'?action=list',{cache:'no-store'})).text());
+    if(!r.ok) return $('#setMsg').textContent='❌ 연결은 됐지만 오류: '+r.error;
+    $('#setMsg').textContent = r.items.length ? `✅ 연결 성공 · 품목 ${r.items.length}개` : '⚠️ 연결은 됐지만 품목이 0개입니다 — Apps Script에서 setup을 실행해 주세요.';
+  }catch(e){ $('#setMsg').textContent='❌ '+(e.diag?e.message:'연결 실패 — 인터넷 연결 또는 URL을 확인해 주세요.'); }
 };
 
+/* ---------- 업데이트 기록 ---------- */
+function renderChangelog(){
+  $('#verLbl').textContent = 'v' + APP_VERSION;
+  $('#changelog').innerHTML = `<div class="muted" style="margin-bottom:14px">현재 버전 <b>v${APP_VERSION}</b></div>` +
+    CHANGELOG.map((c,i)=>`<div class="cl ${i===0?'now':''}"><h3>v${esc(c.v)}<small>${esc(c.date)}</small></h3>
+      <ul>${c.items.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`).join('');
+}
+
 /* ---------- 시작 ---------- */
+renderChangelog();
 refreshHeader();
 loadList();
 const startCode = new URLSearchParams(location.search).get('code');
