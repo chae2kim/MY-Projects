@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>검정명판관리시스템</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="검정명판">
+<meta name="theme-color" content="#1f2a44">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<style>
+  /* =========================================================
+     ✏️ 여기만 고치면 됩니다 — 아래 MENU 배열(스크립트 안)에서
+        name / desc / url / group / badge 를 수정·추가하세요.
+     ========================================================= */
+  :root{
+    --bg:#f4f5f8; --card:#fff; --ink:#1b2133; --sub:#6b7285; --line:#e3e6ee;
+    --navy:#1f2a44; --accent:#2f6bff; --test:#ff8a00;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+       background:var(--bg);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
+  header{background:var(--navy);color:#fff;padding:calc(28px + env(safe-area-inset-top)) 20px 26px}
+  .wrap{max-width:880px;margin:0 auto}
+  .co{font-size:12px;letter-spacing:.12em;opacity:.6;font-weight:600}
+  h1{font-size:26px;font-weight:800;margin-top:6px;letter-spacing:-.02em}
+  .date{font-size:13px;opacity:.7;margin-top:6px}
+
+  /* 메뉴바 (카테고리 탭) */
+  nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;scrollbar-width:none}
+  nav .wrap::-webkit-scrollbar{display:none}
+  nav button{flex:none;border:1px solid var(--line);background:#fff;color:var(--sub);
+     font:inherit;font-size:14px;font-weight:600;padding:8px 14px;border-radius:999px;cursor:pointer}
+  nav button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+
+  main{padding:18px 16px calc(40px + env(safe-area-inset-bottom))}
+  .group{margin-bottom:22px}
+  .group h2{font-size:13px;font-weight:700;color:var(--sub);margin:0 4px 10px;letter-spacing:.02em}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+
+  a.item{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);
+     border-radius:14px;padding:16px;text-decoration:none;color:inherit;
+     transition:transform .12s,box-shadow .12s,border-color .12s}
+  a.item:hover{border-color:var(--accent);box-shadow:0 6px 18px rgba(31,42,68,.08);transform:translateY(-1px)}
+  a.item:active{transform:scale(.98)}
+  .ico{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:#eef2ff}
+  .txt{flex:1;min-width:0}
+  .name{font-size:16px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .desc{font-size:13px;color:var(--sub);margin-top:3px;line-height:1.4}
+  .badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:#fff1e0;color:var(--test)}
+  .arrow{flex:none;color:#b7bccb;font-size:18px}
+  footer{text-align:center;font-size:12px;color:#a0a6b5;padding-bottom:24px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="co">A&amp;D ELECTRONICS · 품질보증</div>
+    <h1 id="title">검정명판관리시스템</h1>
+    <div class="date" id="today"></div>
+  </div>
+</header>
+
+<nav><div class="wrap" id="tabs"></div></nav>
+
+<main><div class="wrap" id="list"></div></main>
+<footer>필요한 메뉴를 누르면 해당 페이지로 이동합니다</footer>
+
+<script>
+/* =========================================================
+   ✏️ 메뉴 목록 — 여기만 수정하세요
+   name  : 메뉴 이름
+   desc  : 한 줄 설명
+   url   : 이동할 주소 (같은 폴더면 파일명만 써도 됨: "nameplate.html")
+   group : 묶음 이름 (위쪽 메뉴바 탭이 이 이름으로 자동 생성)
+   icon  : 이모지 하나
+   badge : "테스트" 등 표시할 꼬리표 (없으면 "" )
+   newTab: true 면 새 탭으로 열림
+   ========================================================= */
+const TITLE = "검정명판관리시스템";
+
+const BASE = "https://chae2kim.github.io/MY-Projects/";
+
+const MENU = [
+  { group:"현장", icon:"📷", name:"명판촬영",       desc:"기종별 명판 사진 촬영 · 저장",
+    url: BASE + "nameplate.html", badge:"" },
+  { group:"현장", icon:"📁", name:"명판사진기록",   desc:"구글 드라이브 · 촬영한 명판 사진 폴더",
+    url:"https://drive.google.com/drive/folders/1JQGLRaEAaEc3929w7R4yzgwwuzAUFer_?usp=drive_link", badge:"", newTab:true },
+
+  { group:"관리", icon:"📦", name:"명판재고관리",   desc:"QR 스캔 → 사용 수량 기록",
+    url: BASE + "nameplate_qr.html", badge:"" },
+  { group:"관리", icon:"📊", name:"명판재고관리 시트", desc:"구글 시트 · 재고 기록 원본",
+    url:"https://docs.google.com/spreadsheets/d/1WNmeVVpmYfwpF1eQhSfqs3wwsym_yBowy7_ZdUPD38s/edit?usp=sharing", badge:"", newTab:true },
+  { group:"관리", icon:"🧾", name:"명판스캔",       desc:"아이폰 스캔 → PDF 저장",
+    url: BASE + "nameplate_scan.html", badge:"테스트" },
+  { group:"관리", icon:"📁", name:"명판스캔기록",   desc:"구글 드라이브 · 스캔 PDF 폴더",
+    url:"https://drive.google.com/drive/folders/13E-05gcW9_oldzZDBsWrIglNPVYkpUpZ?usp=drive_link", badge:"", newTab:true },
+];
+/* ========================================================= */
+
+document.getElementById("title").textContent = TITLE;
+document.title = TITLE;
+const d = new Date(), w = "일월화수목금토"[d.getDay()];
+document.getElementById("today").textContent =
+  `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")} (${w})`;
+
+const groups = [...new Set(MENU.map(m => m.group))];
+const tabs = document.getElementById("tabs");
+const list = document.getElementById("list");
+let current = "전체";
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+function render(){
+  tabs.innerHTML = ["전체", ...groups].map(g =>
+    `<button class="${g===current?"on":""}" data-g="${esc(g)}">${esc(g)}</button>`).join("");
+  const shown = current==="전체" ? groups : [current];
+  list.innerHTML = shown.map(g => `
+    <section class="group">
+      <h2>${esc(g)}</h2>
+      <div class="grid">
+        ${MENU.filter(m=>m.group===g).map(m=>`
+          <a class="item" href="${esc(m.url)}" ${m.newTab?'target="_blank" rel="noopener"':""}>
+            <div class="ico">${m.icon||"📄"}</div>
+            <div class="txt">
+              <div class="name">${esc(m.name)}${m.badge?`<span class="badge">${esc(m.badge)}</span>`:""}</div>
+              <div class="desc">${esc(m.desc||"")}</div>
+            </div>
+            <div class="arrow">›</div>
+          </a>`).join("")}
+      </div>
+    </section>`).join("");
+}
+tabs.addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  current = b.dataset.g; render();
+});
+render();
+</script>
+</body>
+</html>
